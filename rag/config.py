@@ -10,7 +10,7 @@ from dotenv import load_dotenv
 
 
 CHAT_MODEL = "google/gemma-4-26b-a4b-it:free"
-EMBEDDING_MODEL = "nvidia/nemotron-3-embed-1b:free"
+EMBEDDING_MODEL = "nvidia/llama-nemotron-embed-vl-1b-v2:free"
 
 
 @dataclass(frozen=True)

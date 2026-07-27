@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import html
 import os
+from dataclasses import replace
 from pathlib import Path
 
 import streamlit as st
@@ -257,6 +258,10 @@ def index_uploads(uploaded_files: list[object], store: LocalVectorStore, setting
     for position, upload in enumerate(uploaded_files, start=1):
         try:
             prepared = prepare_document(upload.name, upload.getvalue(), settings.chunk_size, settings.chunk_overlap)
+            prepared = replace(
+                prepared,
+                metadata={**prepared.metadata, "embedding_model": api.settings.embedding_model},
+            )
             progress.progress((position - 0.5) / total, text=f"Embedding {upload.name} ({len(prepared.chunks)} chunks)…")
             vectors = api.embed_texts([chunk.text for chunk in prepared.chunks], input_type="search_document")
             record = store.replace_document(prepared, vectors)
@@ -459,13 +464,17 @@ def render_chat(store: LocalVectorStore, settings: AppSettings, api_ready: bool)
                 label_visibility="collapsed",
                 disabled=not ready_for_question,
             )
-            submitted = st.form_submit_button("Send question", type="primary", disabled=not ready_for_question, use_container_width=True)
+            submitted = st.form_submit_button("Send question", type="primary", disabled=not ready_for_question, width="stretch")
         if submitted:
-            with st.spinner("Retrieving, grading, and verifying evidence…"):
-                result = CorrectiveRAGPipeline(store, client(), settings).ask(question)
-                st.session_state.latest_result = result
-                st.session_state.history.append(result)
-            st.rerun()
+            try:
+                with st.spinner("Retrieving, grading, and verifying evidence…"):
+                    result = CorrectiveRAGPipeline(store, client(), settings).ask(question)
+                    st.session_state.latest_result = result
+                    st.session_state.history.append(result)
+            except (ValueError, OpenRouterError) as exc:
+                st.error(str(exc))
+            else:
+                st.rerun()
         if not api_ready:
             st.caption("Add `OPENROUTER_API_KEY` to `.env` and restart the app before indexing or querying.")
     with pipeline_column:
@@ -486,7 +495,7 @@ def render_knowledge_base(store: LocalVectorStore) -> None:
         with middle:
             st.caption(f"Indexed {document.indexed_at.astimezone().strftime('%Y-%m-%d %H:%M')}")
         with right:
-            if st.button("Delete", key=f"delete-{document.document_id}", type="secondary", use_container_width=True):
+            if st.button("Delete", key=f"delete-{document.document_id}", type="secondary", width="stretch"):
                 store.delete_document(document.document_id)
                 if st.session_state.get("latest_result"):
                     st.session_state.latest_result = None

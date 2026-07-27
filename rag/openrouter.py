@@ -89,7 +89,8 @@ class OpenRouterClient:
         if not texts:
             return []
         provider_input_type = input_type
-        if self.settings.embedding_model.casefold().startswith("nvidia/nemotron-3-embed-"):
+        nvidia_model = self.settings.embedding_model.casefold()
+        if nvidia_model.startswith(("nvidia/nemotron-3-embed-", "nvidia/llama-nemotron-embed-vl-")):
             provider_input_type = {
                 "search_document": "passage",
                 "search_query": "query",

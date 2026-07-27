@@ -34,7 +34,7 @@ No document copy, embedding, database, log, or temporary project artifact is int
 The configured models are:
 
 - Generation, grading, and query rewriting: `google/gemma-4-26b-a4b-it:free`
-- Embeddings: `nvidia/nemotron-3-embed-1b:free`
+- Embeddings: `nvidia/llama-nemotron-embed-vl-1b-v2:free`
 
 ## Run locally on Windows
 
@@ -59,9 +59,12 @@ insufficient context or provider failure → explicit refusal
 
 The correction count, retrieval count, chunking, relevance threshold, and context-quality threshold can be configured in **Settings**. Change chunk settings before indexing documents, then re-upload affected filenames to replace their previous chunks and embeddings.
 
+Changing the embedding model requires re-indexing every document. Evidence Desk records the model used for each document and blocks retrieval across incompatible vector spaces. Re-uploading the same filenames regenerates and replaces their vectors.
+
 ## Safety and operations
 
 - The app sends only the current question, chunks being embedded, or retrieved candidate text to OpenRouter. The local SQLite database stays in this workspace.
+- OpenRouter's free endpoint for the configured embedding model logs inputs for provider improvement. Do not index personal, confidential, or otherwise sensitive material with the free endpoint.
 - Malformed grader output activates a conservative direct-term relevance fallback. Other API failures, missing keys, and rate limits result in a safe refusal or a helpful error message; they never produce an ungrounded answer.
 - Free OpenRouter models can rate-limit several rapid questions. The pipeline labels these runs as provider interruptions; wait briefly before retrying.
 - OpenRouter request retries are limited and error messages do not contain keys or raw API bodies.

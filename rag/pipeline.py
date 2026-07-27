@@ -214,6 +214,17 @@ Question:
             raise ValueError("Index at least one document before asking a question.")
         if not self.client.configured:
             raise OpenRouterError("OpenRouter is not configured. Add OPENROUTER_API_KEY to .env, then restart the app.")
+        embedding_model = self.client.settings.embedding_model
+        incompatible_documents = [
+            document
+            for document in self.store.list_documents()
+            if document.metadata.get("embedding_model") != embedding_model
+        ]
+        if incompatible_documents:
+            raise ValueError(
+                f"Re-index {len(incompatible_documents)} document{'s' if len(incompatible_documents) != 1 else ''} "
+                f"with {embedding_model} before asking questions. Re-uploading the same filenames replaces their old vectors."
+            )
 
         started = time.perf_counter()
         attempts: list[RetrievalAttempt] = []

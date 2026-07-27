@@ -6,7 +6,7 @@
 - [x] Add OpenRouter API integration.
 - [x] Use:
   - LLM: `google/gemma-4-26b-a4b-it:free`
-  - Embeddings: `nvidia/nemotron-3-embed-1b:free`
+  - Embeddings: `nvidia/llama-nemotron-embed-vl-1b-v2:free`
 
 ## 2. Document Ingestion
 - [x] Support PDF, DOCX, TXT, and CSV uploads.

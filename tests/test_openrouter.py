@@ -10,12 +10,12 @@ def _configured_client() -> OpenRouterClient:
     return OpenRouterClient(
         OpenRouterSettings(
             api_key="test-key",
-            embedding_model="nvidia/nemotron-3-embed-1b:free",
+            embedding_model="nvidia/llama-nemotron-embed-vl-1b-v2:free",
         )
     )
 
 
-def test_nvidia_embeddings_use_provider_specific_input_types() -> None:
+def test_llama_nemotron_embeddings_use_provider_specific_input_types() -> None:
     client = _configured_client()
     captured: dict[str, object] = {}
 
@@ -31,7 +31,7 @@ def test_nvidia_embeddings_use_provider_specific_input_types() -> None:
     assert result == [[0.2, 0.8]]
     assert captured["path"] == "/embeddings"
     assert captured["payload"] == {
-        "model": "nvidia/nemotron-3-embed-1b:free",
+        "model": "nvidia/llama-nemotron-embed-vl-1b-v2:free",
         "input": ["lecture chunk"],
         "input_type": "passage",
         "encoding_format": "float",

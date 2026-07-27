@@ -88,6 +88,7 @@ def indexed_store(tmp_path) -> LocalVectorStore:
         byte_size=40,
         checksum="guide",
         chunks=[ChunkPayload("A single events ingest request has a maximum payload size of 10 MB.", 0, page=4, section="Limits")],
+        metadata={"embedding_model": "test/embed"},
     )
     store.replace_document(document, [[1.0, 0.0]])
     return store
@@ -108,6 +109,7 @@ def mixed_evidence_store(tmp_path) -> LocalVectorStore:
         byte_size=400,
         checksum="mixed",
         chunks=chunks,
+        metadata={"embedding_model": "test/embed"},
     )
     store.replace_document(document, [[1.0, 0.0] for _ in chunks])
     return store
@@ -173,3 +175,12 @@ def test_unanswerable_query_stops_when_the_knowledge_base_is_empty(tmp_path) -> 
 
     with pytest.raises(ValueError, match="Index at least one document"):
         pipeline.ask("What is the support policy?")
+
+
+def test_embedding_model_change_requires_reindex(tmp_path) -> None:
+    api = ControlledClient()
+    api.settings = SimpleNamespace(chat_model="test/chat", embedding_model="test/new-embed")
+    pipeline = CorrectiveRAGPipeline(indexed_store(tmp_path), api, AppSettings())
+
+    with pytest.raises(ValueError, match="Re-index 1 document"):
+        pipeline.ask("What is the maximum payload size?")
