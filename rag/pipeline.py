@@ -22,6 +22,11 @@ UNANSWERED_MESSAGE = (
     "Try a more specific question, upload a source that covers it, or inspect the retrieval diagnostics."
 )
 
+_QUERY_STOP_WORDS = {
+    "a", "an", "and", "are", "be", "by", "can", "does", "for", "from", "how", "in", "is", "it", "of",
+    "on", "or", "the", "to", "what", "when", "where", "which", "who", "why", "with", "would",
+}
+
 
 def _json_object(text: str) -> dict[str, Any]:
     """Tolerate Markdown fences while rejecting anything other than a JSON object."""
@@ -48,6 +53,38 @@ class CorrectiveRAGPipeline:
     def _retrieve(self, query: str) -> list[ChunkRecord]:
         vector = self.client.embed_texts([query], input_type="search_query")[0]
         return self.store.retrieve(vector, top_k=self.settings.top_k)
+
+    @staticmethod
+    def _query_terms(question: str) -> set[str]:
+        return {
+            term
+            for term in re.findall(r"[a-z0-9]+", question.casefold())
+            if len(term) >= 3 and term not in _QUERY_STOP_WORDS
+        }
+
+    def _fallback_grade(self, question: str, candidates: list[ChunkRecord]) -> list[GradedChunk]:
+        """Conservatively recover when a provider ignores the JSON grading contract."""
+
+        terms = self._query_terms(question)
+        if len(terms) < 2:
+            return [
+                GradedChunk(candidate, False, 0.0, "Automated grading was unavailable; the query has too few specific terms.")
+                for candidate in candidates
+            ]
+
+        grades: list[GradedChunk] = []
+        for candidate in candidates:
+            candidate_terms = set(re.findall(r"[a-z0-9]+", candidate.text.casefold()))
+            matched = sorted(terms & candidate_terms)
+            coverage = len(matched) / len(terms)
+            accepted = len(matched) >= 2 and coverage >= 0.6
+            rationale = (
+                "Fallback relevance check matched: " + ", ".join(matched[:6])
+                if accepted
+                else "Fallback relevance check found insufficient direct term overlap."
+            )
+            grades.append(GradedChunk(candidate, accepted, round(coverage, 3), rationale))
+        return grades
 
     def _grade(self, question: str, candidates: list[ChunkRecord]) -> list[GradedChunk]:
         if not candidates:
@@ -78,12 +115,13 @@ User question:
         )
         try:
             payload = _json_object(response)
-        except ValueError as exc:
-            logger.warning("The evidence grader returned malformed JSON; refusing to answer safely.")
-            raise OpenRouterError("The evidence grader returned an invalid result. No answer was generated.") from exc
+        except ValueError:
+            logger.warning("The evidence grader returned malformed JSON; using conservative local relevance fallback.")
+            return self._fallback_grade(question, candidates)
         raw_grades = payload.get("grades")
         if not isinstance(raw_grades, list):
-            raise OpenRouterError("The evidence grader returned an invalid result. No answer was generated.")
+            logger.warning("The evidence grader returned no grades; using conservative local relevance fallback.")
+            return self._fallback_grade(question, candidates)
         by_id = {item.get("chunk_id"): item for item in raw_grades if isinstance(item, dict)}
         grades: list[GradedChunk] = []
         for candidate in candidates:

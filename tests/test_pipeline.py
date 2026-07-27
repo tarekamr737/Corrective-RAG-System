@@ -158,14 +158,14 @@ def test_irrelevant_query_never_generates_an_unsupported_answer(tmp_path) -> Non
     assert result.accepted_chunks == []
 
 
-def test_malformed_grader_output_returns_a_safe_unanswered_result(tmp_path) -> None:
+def test_malformed_grader_output_uses_direct_term_fallback(tmp_path) -> None:
     pipeline = CorrectiveRAGPipeline(indexed_store(tmp_path), NonJsonGraderClient(), AppSettings(top_k=1, correction_limit=0))
 
     result = pipeline.ask("What is the maximum payload size?")
 
-    assert not result.answered
-    assert result.answer.startswith("I can’t answer")
-    assert "invalid result" in result.diagnostics["provider_error"]
+    assert result.answered
+    assert result.context_quality == 1.0
+    assert result.accepted_chunks[0].rationale.startswith("Fallback relevance check matched")
 
 
 def test_unanswerable_query_stops_when_the_knowledge_base_is_empty(tmp_path) -> None:
