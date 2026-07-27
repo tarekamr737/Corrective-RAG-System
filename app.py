@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import html
+import os
 from pathlib import Path
 
 import streamlit as st
@@ -17,7 +18,8 @@ from rag.vector_store import LocalVectorStore
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent
-DATA_DIR = project_data_dir(PROJECT_ROOT)
+DATA_DIR = Path(os.getenv("EVIDENCE_DESK_DATA_DIR") or project_data_dir(PROJECT_ROOT))
+DATA_DIR.mkdir(parents=True, exist_ok=True)
 DATABASE_PATH = DATA_DIR / "evidence_desk.db"
 logger = get_logger(__name__)
 
@@ -259,7 +261,7 @@ def index_uploads(uploaded_files: list[object], store: LocalVectorStore, setting
             vectors = api.embed_texts([chunk.text for chunk in prepared.chunks], input_type="search_document")
             record = store.replace_document(prepared, vectors)
             indexed += 1
-            st.toast(f"Indexed {record.filename}: {record.chunk_count} chunks", icon="✓")
+            st.toast(f"Indexed {record.filename}: {record.chunk_count} chunks", icon=":material/check_circle:")
         except (IngestionError, OpenRouterError, ValueError) as exc:
             errors.append(f"{upload.name}: {exc}")
             logger.warning("Document indexing failed for %s: %s", upload.name, type(exc).__name__)
@@ -463,7 +465,7 @@ def render_knowledge_base(store: LocalVectorStore) -> None:
                 store.delete_document(document.document_id)
                 if st.session_state.get("latest_result"):
                     st.session_state.latest_result = None
-                st.toast(f"Deleted {document.filename} from the local index.", icon="✓")
+                st.toast(f"Deleted {document.filename} from the local index.", icon=":material/check_circle:")
                 st.rerun()
         st.divider()
 
