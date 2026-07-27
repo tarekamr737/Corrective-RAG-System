@@ -24,7 +24,7 @@ class ControlledClient:
     def embed_texts(self, texts, input_type: str):
         return [[1.0, 0.0] if "payload" in text.casefold() or "maximum" in text.casefold() else [0.0, 1.0] for text in texts]
 
-    def chat(self, messages, temperature: float = 0.0, max_tokens: int = 1_200) -> str:
+    def chat(self, messages, temperature: float = 0.0, max_tokens: int = 1_200, response_format=None) -> str:
         system = messages[0]["content"]
         if "strict JSON" in system:
             candidate_json = messages[1]["content"].split("Candidate chunks:\n", 1)[1]
@@ -46,6 +46,15 @@ class ControlledClient:
             self.rewrite_calls += 1
             return "maximum payload size for events ingest request"
         return "The maximum payload size is 10 MB. [guide.txt | chunk 1]"
+
+
+class NonJsonGraderClient(ControlledClient):
+    """Simulates a provider response that disregards the grader's JSON contract."""
+
+    def chat(self, messages, temperature: float = 0.0, max_tokens: int = 1_200, response_format=None) -> str:
+        if "strict JSON" in messages[0]["content"]:
+            return "The selected evidence looks relevant."
+        return super().chat(messages, temperature=temperature, max_tokens=max_tokens, response_format=response_format)
 
 
 def indexed_store(tmp_path) -> LocalVectorStore:
@@ -93,6 +102,16 @@ def test_irrelevant_query_never_generates_an_unsupported_answer(tmp_path) -> Non
     assert not result.answered
     assert "can’t answer" in result.answer
     assert result.accepted_chunks == []
+
+
+def test_malformed_grader_output_returns_a_safe_unanswered_result(tmp_path) -> None:
+    pipeline = CorrectiveRAGPipeline(indexed_store(tmp_path), NonJsonGraderClient(), AppSettings(top_k=1, correction_limit=0))
+
+    result = pipeline.ask("What is the maximum payload size?")
+
+    assert not result.answered
+    assert result.answer.startswith("I can’t answer")
+    assert "invalid result" in result.diagnostics["provider_error"]
 
 
 def test_unanswerable_query_stops_when_the_knowledge_base_is_empty(tmp_path) -> None:

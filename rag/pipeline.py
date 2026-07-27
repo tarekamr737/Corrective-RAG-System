@@ -74,8 +74,13 @@ User question:
             ],
             temperature=0.0,
             max_tokens=1_000,
+            response_format={"type": "json_object"},
         )
-        payload = _json_object(response)
+        try:
+            payload = _json_object(response)
+        except ValueError as exc:
+            logger.warning("The evidence grader returned malformed JSON; refusing to answer safely.")
+            raise OpenRouterError("The evidence grader returned an invalid result. No answer was generated.") from exc
         raw_grades = payload.get("grades")
         if not isinstance(raw_grades, list):
             raise OpenRouterError("The evidence grader returned an invalid result. No answer was generated.")

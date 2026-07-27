@@ -38,6 +38,22 @@ def test_nvidia_embeddings_use_provider_specific_input_types() -> None:
     }
 
 
+def test_chat_includes_an_optional_response_format() -> None:
+    client = _configured_client()
+    captured: dict[str, object] = {}
+
+    def fake_post(path: str, payload: dict[str, object]) -> dict[str, object]:
+        captured["path"] = path
+        captured["payload"] = payload
+        return {"choices": [{"message": {"content": "{}"}}]}
+
+    client._post = fake_post  # type: ignore[method-assign]
+
+    assert client.chat([{"role": "user", "content": "Return JSON."}], response_format={"type": "json_object"}) == "{}"
+    assert captured["path"] == "/chat/completions"
+    assert captured["payload"]["response_format"] == {"type": "json_object"}
+
+
 def test_provider_error_payload_is_not_mistaken_for_a_valid_response() -> None:
     class Response:
         ok = True

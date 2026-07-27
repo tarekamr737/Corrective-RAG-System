@@ -116,16 +116,22 @@ class OpenRouterClient:
                 raise OpenRouterError("OpenRouter returned an invalid embedding. Try again shortly.") from exc
         return vectors
 
-    def chat(self, messages: list[dict[str, str]], temperature: float = 0.0, max_tokens: int = 1_200) -> str:
-        response = self._post(
-            "/chat/completions",
-            {
-                "model": self.settings.chat_model,
-                "messages": messages,
-                "temperature": temperature,
-                "max_tokens": max_tokens,
-            },
-        )
+    def chat(
+        self,
+        messages: list[dict[str, str]],
+        temperature: float = 0.0,
+        max_tokens: int = 1_200,
+        response_format: dict[str, Any] | None = None,
+    ) -> str:
+        payload: dict[str, Any] = {
+            "model": self.settings.chat_model,
+            "messages": messages,
+            "temperature": temperature,
+            "max_tokens": max_tokens,
+        }
+        if response_format is not None:
+            payload["response_format"] = response_format
+        response = self._post("/chat/completions", payload)
         try:
             content = response["choices"][0]["message"]["content"]
         except (KeyError, IndexError, TypeError) as exc:
