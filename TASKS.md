@@ -1,0 +1,61 @@
+# Corrective RAG System — Tasks
+
+## 1. Project Setup
+- [x] Create the Streamlit project structure.
+- [x] Configure environment variables and `.env.example`.
+- [x] Add OpenRouter API integration.
+- [x] Use:
+  - LLM: `nvidia/nemotron-3-ultra-550b-a55b:free`
+  - Embeddings: `nvidia/nemotron-3-embed-1b:free`
+
+## 2. Document Ingestion
+- [x] Support PDF, DOCX, TXT, and CSV uploads.
+- [x] Extract and normalize document text.
+- [x] Remove empty, duplicated, and noisy content.
+- [x] Split text into overlapping chunks.
+- [x] Store document and chunk metadata.
+
+## 3. Vector Knowledge Base
+- [x] Generate embeddings through OpenRouter.
+- [x] Store embeddings in a local vector database.
+- [x] Support indexing, replacement, and deletion.
+- [x] Add similarity-based retrieval.
+
+## 4. Corrective RAG Pipeline
+- [x] Retrieve the top relevant chunks.
+- [x] Grade each chunk for relevance.
+- [x] Calculate an overall context-quality score.
+- [x] Accept strong context for answer generation.
+- [x] Rewrite weak queries using the LLM.
+- [x] Re-retrieve using the rewritten query.
+- [x] Stop after a configurable correction limit.
+- [x] Generate answers from verified context only.
+- [x] Return an unanswered response when evidence is insufficient.
+
+## 5. Sources and Transparency
+- [x] Show source file names and chunk references.
+- [x] Display retrieved and accepted evidence.
+- [x] Show whether query correction was triggered.
+- [x] Include retrieval and correction diagnostics.
+
+## 6. Streamlit UI
+- [x] Build the UI using the Impeccable skill.
+- [x] Create document-management and chat views.
+- [x] Add upload, indexing, progress, and error states.
+- [x] Add expandable source and pipeline-inspection panels.
+- [x] Make the interface responsive and accessible.
+
+## 7. Testing and Evaluation
+- [x] Test ingestion and chunking for every file type.
+- [x] Test strong, weak, irrelevant, and unanswerable queries.
+- [ ] Measure retrieval relevance and answer groundedness.
+- [x] Verify that unsupported answers are rejected.
+- [x] Evaluate the UI using Chrome DevTools MCP.
+- [x] Check responsiveness, accessibility, console errors, and performance.
+
+## 8. Deployment
+- [x] Add logging and safe error handling.
+- [x] Add setup and usage documentation.
+- [x] Add dependency and configuration files.
+- [ ] Deploy the Streamlit application.
+- [ ] Run a final production smoke test.
