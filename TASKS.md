@@ -51,6 +51,7 @@
 - [x] Measure retrieval relevance and answer groundedness (live Lecture 1 evaluation: 2/2 retrieved chunks accepted, 0.96 context quality, cited answer).
 - [x] Verify that unsupported answers are rejected.
 - [x] Evaluate the UI using Chrome DevTools MCP.
+- [x] Validate Gemma through Chrome DevTools with supported, corrected, and unsupported questions (grounded answers cited `Lec 5.pdf` and `Lecture Notes 3_LSTM.pdf`; the unsupported tuition query was safely refused).
 - [x] Check responsiveness, accessibility, console errors, and performance.
 
 ## 8. Deployment

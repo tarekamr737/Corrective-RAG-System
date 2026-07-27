@@ -62,7 +62,8 @@ The correction count, retrieval count, chunking, relevance threshold, and contex
 ## Safety and operations
 
 - The app sends only the current question, chunks being embedded, or retrieved candidate text to OpenRouter. The local SQLite database stays in this workspace.
-- API failures, malformed grader output, missing keys, and rate limits result in a safe refusal or a helpful error message. They never produce an ungrounded answer.
+- Malformed grader output activates a conservative direct-term relevance fallback. Other API failures, missing keys, and rate limits result in a safe refusal or a helpful error message; they never produce an ungrounded answer.
+- Free OpenRouter models can rate-limit several rapid questions. The pipeline labels these runs as provider interruptions; wait briefly before retrying.
 - OpenRouter request retries are limited and error messages do not contain keys or raw API bodies.
 - `data/evidence_desk.log` rotates locally and redacts common bearer-token formats.
 - Deleting a document removes its associated chunks from the local index. Re-uploading the same filename replaces it.

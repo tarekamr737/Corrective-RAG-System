@@ -365,24 +365,40 @@ def render_pipeline(result: PipelineResult | None) -> None:
             return
 
         first_attempt = result.attempts[0] if result.attempts else None
+        provider_error = str(result.diagnostics.get("provider_error", "")).strip()
+        provider_interrupted = bool(provider_error and not first_attempt)
         retrieved = len(first_attempt.candidates) if first_attempt else 0
         accepted = len(result.accepted_chunks)
         rejected = len(result.rejected_chunks)
+        retrieve_status = "INTERRUPTED" if provider_interrupted else "COMPLETED" if first_attempt else "BLOCKED"
+        retrieve_body = (
+            '<div class="pipeline-detail">The provider interrupted the request before retrieval could complete.</div>'
+            if provider_interrupted
+            else f"<div class=\"pipeline-detail\">Retrieved {retrieved} candidate chunk{'s' if retrieved != 1 else ''} from the local knowledge base.</div>"
+        )
         st.markdown(
             pipeline_step(
                 1,
                 "Retrieve",
-                "COMPLETED" if first_attempt else "BLOCKED",
-                f"<div class=\"pipeline-detail\">Retrieved {retrieved} candidate chunk{'s' if retrieved != 1 else ''} from the local knowledge base.</div>",
+                retrieve_status,
+                retrieve_body,
+                warning=provider_interrupted,
             ),
             unsafe_allow_html=True,
+        )
+        grade_status = "NOT RUN" if provider_interrupted else "COMPLETED" if first_attempt else "BLOCKED"
+        grade_detail = (
+            "Evidence grading did not run because the provider request was interrupted."
+            if provider_interrupted
+            else "Each retrieved chunk was checked for direct relevance."
         )
         st.markdown(
             pipeline_step(
                 2,
                 "Grade",
-                "COMPLETED" if first_attempt else "BLOCKED",
-                f'<div class="pipeline-detail">Each retrieved chunk was checked for direct relevance.</div><div class="pipeline-metric"><span>Accepted</span><strong>{accepted}</strong></div><div class="pipeline-metric"><span>Rejected</span><strong>{rejected}</strong></div><div class="pipeline-metric"><span>Context quality</span><strong>{result.context_quality:.2f}</strong></div>',
+                grade_status,
+                f'<div class="pipeline-detail">{grade_detail}</div><div class="pipeline-metric"><span>Accepted</span><strong>{accepted}</strong></div><div class="pipeline-metric"><span>Rejected</span><strong>{rejected}</strong></div><div class="pipeline-metric"><span>Context quality</span><strong>{result.context_quality:.2f}</strong></div>',
+                warning=provider_interrupted,
             ),
             unsafe_allow_html=True,
         )
@@ -399,15 +415,18 @@ def render_pipeline(result: PipelineResult | None) -> None:
             rewrite_status = "NOT APPLIED"
             rewrite_body = '<div class="pipeline-detail">No usable query correction was applied before the pipeline stopped.</div>'
         st.markdown(pipeline_step(3, "Rewrite", rewrite_status, rewrite_body, warning=result.correction_triggered), unsafe_allow_html=True)
-        verify_status = "COMPLETED" if result.answered else "REJECTED"
+        verify_status = "COMPLETED" if result.answered else "INTERRUPTED" if provider_interrupted else "REJECTED"
         verify_body = (
             '<div class="pipeline-detail">Answer is grounded in verified context only.</div>'
             if result.answered
+            else '<div class="pipeline-detail">Verification could not run because the provider request was interrupted.</div>'
+            if provider_interrupted
             else '<div class="pipeline-detail">Evidence did not meet the answer threshold. No unsupported answer was generated.</div>'
         )
         st.markdown(pipeline_step(4, "Verify", verify_status, verify_body, warning=not result.answered), unsafe_allow_html=True)
         latency = result.diagnostics.get("latency_seconds", "–")
-        st.markdown(f"<div class=\"pipeline-footer\">Pipeline {'completed' if result.answered else 'stopped safely'} · {latency}s</div>", unsafe_allow_html=True)
+        outcome = "completed" if result.answered else "interrupted safely" if provider_interrupted else "stopped safely"
+        st.markdown(f"<div class=\"pipeline-footer\">Pipeline {outcome} · {latency}s</div>", unsafe_allow_html=True)
 
 
 def render_empty_chat(has_documents: bool, api_ready: bool) -> None:
