@@ -57,6 +57,29 @@ class NonJsonGraderClient(ControlledClient):
         return super().chat(messages, temperature=temperature, max_tokens=max_tokens, response_format=response_format)
 
 
+class MixedEvidenceClient(ControlledClient):
+    """Returns one direct answer among otherwise irrelevant retrieved chunks."""
+
+    def chat(self, messages, temperature: float = 0.0, max_tokens: int = 1_200, response_format=None) -> str:
+        if "strict JSON" in messages[0]["content"]:
+            candidate_json = messages[1]["content"].split("Candidate chunks:\n", 1)[1]
+            candidates = json.loads(candidate_json)
+            return json.dumps(
+                {
+                    "grades": [
+                        {
+                            "chunk_id": item["chunk_id"],
+                            "relevant": index == 0,
+                            "score": 0.92 if index == 0 else 0.05,
+                            "rationale": "Directly states the answer." if index == 0 else "Unrelated context.",
+                        }
+                        for index, item in enumerate(candidates)
+                    ]
+                }
+            )
+        return super().chat(messages, temperature=temperature, max_tokens=max_tokens, response_format=response_format)
+
+
 def indexed_store(tmp_path) -> LocalVectorStore:
     store = LocalVectorStore(tmp_path / "test.db")
     document = PreparedDocument(
@@ -70,6 +93,26 @@ def indexed_store(tmp_path) -> LocalVectorStore:
     return store
 
 
+def mixed_evidence_store(tmp_path) -> LocalVectorStore:
+    store = LocalVectorStore(tmp_path / "mixed.db")
+    chunks = [
+        ChunkPayload("The black box problem is the lack of interpretability in complex AI models.", 0, page=2, section="Black box"),
+        *[
+            ChunkPayload(f"Unrelated lecture material {index}.", index, page=index + 2, section="Other")
+            for index in range(1, 6)
+        ],
+    ]
+    document = PreparedDocument(
+        filename="lecture.pdf",
+        file_type="PDF",
+        byte_size=400,
+        checksum="mixed",
+        chunks=chunks,
+    )
+    store.replace_document(document, [[1.0, 0.0] for _ in chunks])
+    return store
+
+
 def test_strong_query_returns_grounded_answer(tmp_path) -> None:
     pipeline = CorrectiveRAGPipeline(indexed_store(tmp_path), ControlledClient(accept=True), AppSettings(top_k=1, correction_limit=1))
 
@@ -79,6 +122,17 @@ def test_strong_query_returns_grounded_answer(tmp_path) -> None:
     assert result.context_quality >= 0.62
     assert result.accepted_chunks[0].chunk.filename == "guide.txt"
     assert "[guide.txt | chunk 1]" in result.answer
+
+
+def test_one_strongly_verified_chunk_is_sufficient_despite_irrelevant_neighbours(tmp_path) -> None:
+    pipeline = CorrectiveRAGPipeline(mixed_evidence_store(tmp_path), MixedEvidenceClient(), AppSettings(top_k=6, correction_limit=1))
+
+    result = pipeline.ask("What is the black box problem in AI?")
+
+    assert result.answered
+    assert len(result.accepted_chunks) == 1
+    assert result.context_quality == 0.92
+    assert not result.correction_triggered
 
 
 def test_weak_query_is_corrected_then_refused_when_evidence_stays_weak(tmp_path) -> None:

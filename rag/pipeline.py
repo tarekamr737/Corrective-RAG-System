@@ -101,11 +101,16 @@ User question:
         return grades
 
     def _context_quality(self, grades: list[GradedChunk]) -> float:
-        if not grades:
+        """Measure the strength of evidence that passed relevance grading.
+
+        Retrieved candidates are deliberately broad.  Irrelevant neighbours should
+        not dilute a highly relevant, directly supporting chunk: one well-grounded
+        source is sufficient for a concise answer with a citation.
+        """
+        accepted_scores = [grade.grade_score for grade in grades if grade.accepted]
+        if not accepted_scores:
             return 0.0
-        acceptance_rate = sum(grade.accepted for grade in grades) / len(grades)
-        mean_score = sum(grade.grade_score for grade in grades) / len(grades)
-        return round((acceptance_rate * 0.60) + (mean_score * 0.40), 3)
+        return round(sum(accepted_scores) / len(accepted_scores), 3)
 
     def _rewrite(self, question: str, grades: list[GradedChunk]) -> str:
         evidence_summary = [

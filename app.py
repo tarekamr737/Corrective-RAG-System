@@ -386,12 +386,18 @@ def render_pipeline(result: PipelineResult | None) -> None:
             ),
             unsafe_allow_html=True,
         )
-        rewrite_status = "APPLIED" if result.correction_triggered else "NOT NEEDED"
-        rewrite_body = (
-            f"<div class=\"pipeline-detail\">Original query was refined for retrieval precision.</div><div class=\"pipeline-detail small-mono\">{html.escape(result.rewritten_query or '')}</div>"
-            if result.correction_triggered
-            else '<div class="pipeline-detail">The initial retrieval met the configured evidence threshold.</div>'
-        )
+        if result.correction_triggered:
+            rewrite_status = "APPLIED"
+            rewrite_body = (
+                '<div class="pipeline-detail">Original query was refined for retrieval precision.</div>'
+                f'<div class="pipeline-detail small-mono">{html.escape(result.rewritten_query or "")}</div>'
+            )
+        elif result.answered:
+            rewrite_status = "NOT NEEDED"
+            rewrite_body = '<div class="pipeline-detail">The initial retrieval met the configured evidence threshold.</div>'
+        else:
+            rewrite_status = "NOT APPLIED"
+            rewrite_body = '<div class="pipeline-detail">No usable query correction was applied before the pipeline stopped.</div>'
         st.markdown(pipeline_step(3, "Rewrite", rewrite_status, rewrite_body, warning=result.correction_triggered), unsafe_allow_html=True)
         verify_status = "COMPLETED" if result.answered else "REJECTED"
         verify_body = (
