@@ -5,7 +5,7 @@
 - [x] Configure environment variables and `.env.example`.
 - [x] Add OpenRouter API integration.
 - [x] Use:
-  - LLM: `nvidia/nemotron-3-ultra-550b-a55b:free`
+  - LLM: `google/gemma-4-26b-a4b-it:free`
   - Embeddings: `nvidia/nemotron-3-embed-1b:free`
 
 ## 2. Document Ingestion

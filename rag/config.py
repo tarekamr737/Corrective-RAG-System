@@ -9,7 +9,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 
-CHAT_MODEL = "nvidia/nemotron-3-ultra-550b-a55b:free"
+CHAT_MODEL = "google/gemma-4-26b-a4b-it:free"
 EMBEDDING_MODEL = "nvidia/nemotron-3-embed-1b:free"
 
 

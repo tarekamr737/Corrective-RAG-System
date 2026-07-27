@@ -179,8 +179,8 @@ def inject_styles() -> None:
     )
 
 
-def render_topbar(openrouter_configured: bool) -> None:
-    model_status = "Gemma 4 26B" if openrouter_configured else "API key needed"
+def render_topbar(openrouter_configured: bool, chat_model: str) -> None:
+    model_status = chat_model.rsplit("/", 1)[-1].removesuffix(":free") if openrouter_configured else "API key needed"
     st.markdown(
         f"""
         <div class="topbar">
@@ -526,8 +526,9 @@ def main() -> None:
     inject_styles()
     store = get_store(str(DATABASE_PATH))
     settings = get_settings()
-    api_ready = client().configured
-    render_topbar(api_ready)
+    router_client = client()
+    api_ready = router_client.configured
+    render_topbar(api_ready, router_client.settings.chat_model)
     view = render_sidebar(store, settings, api_ready)
     st.session_state.view = view
     if view == "Chat":

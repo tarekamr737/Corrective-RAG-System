@@ -33,7 +33,7 @@ No document copy, embedding, database, log, or temporary project artifact is int
 
 The configured models are:
 
-- Generation, grading, and query rewriting: `nvidia/nemotron-3-ultra-550b-a55b:free`
+- Generation, grading, and query rewriting: `google/gemma-4-26b-a4b-it:free`
 - Embeddings: `nvidia/nemotron-3-embed-1b:free`
 
 ## Run locally on Windows
