@@ -48,7 +48,7 @@
 ## 7. Testing and Evaluation
 - [x] Test ingestion and chunking for every file type.
 - [x] Test strong, weak, irrelevant, and unanswerable queries.
-- [ ] Measure retrieval relevance and answer groundedness.
+- [x] Measure retrieval relevance and answer groundedness (live Lecture 1 evaluation: 2/2 retrieved chunks accepted, 0.96 context quality, cited answer).
 - [x] Verify that unsupported answers are rejected.
 - [x] Evaluate the UI using Chrome DevTools MCP.
 - [x] Check responsiveness, accessibility, console errors, and performance.

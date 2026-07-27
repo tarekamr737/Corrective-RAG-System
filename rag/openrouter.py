@@ -69,6 +69,12 @@ class OpenRouterClient:
                 payload_data = response.json()
                 if not isinstance(payload_data, dict):
                     raise OpenRouterError("OpenRouter returned an unexpected response. Try again shortly.")
+                provider_error = payload_data.get("error")
+                if provider_error:
+                    error_code = provider_error.get("code") if isinstance(provider_error, dict) else None
+                    logger.warning("OpenRouter returned provider error %s on %s", error_code or "unknown", path)
+                    detail = f" (provider error {error_code})" if error_code is not None else ""
+                    raise OpenRouterError(f"OpenRouter could not complete the request{detail}. Check the selected model parameters and try again.")
                 return payload_data
             except OpenRouterError:
                 raise
@@ -82,6 +88,12 @@ class OpenRouterClient:
     def embed_texts(self, texts: Sequence[str], input_type: str) -> list[list[float]]:
         if not texts:
             return []
+        provider_input_type = input_type
+        if self.settings.embedding_model.casefold().startswith("nvidia/nemotron-3-embed-"):
+            provider_input_type = {
+                "search_document": "passage",
+                "search_query": "query",
+            }.get(input_type, input_type)
         vectors: list[list[float]] = []
         for offset in range(0, len(texts), 32):
             batch = list(texts[offset : offset + 32])
@@ -90,7 +102,7 @@ class OpenRouterClient:
                 {
                     "model": self.settings.embedding_model,
                     "input": batch,
-                    "input_type": input_type,
+                    "input_type": provider_input_type,
                     "encoding_format": "float",
                 },
             )
