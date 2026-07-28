@@ -226,8 +226,3 @@ will reset whenever the application filesystem is rebuilt.
 - The application is designed for evidence-grounded document assistance, not as
   a substitute for professional medical, legal, financial, or safety advice.
 
-## Documentation
-
-- [Product specification](PRODUCT.md)
-- [Design specification](DESIGN.md)
-- [Implementation checklist](TASKS.md)
