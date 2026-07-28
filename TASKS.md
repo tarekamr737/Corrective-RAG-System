@@ -58,5 +58,7 @@
 - [x] Add logging and safe error handling.
 - [x] Add setup and usage documentation.
 - [x] Add dependency and configuration files.
-- [ ] Deploy the Streamlit application.
-- [ ] Run a final production smoke test.
+- [x] Add a GitHub Actions test workflow.
+- [x] Audit tracked files, ignored secrets, dependencies, tests, and fresh-clone setup for GitHub publication.
+- [*] Deploy the Streamlit application.
+- [*] Run a final production smoke test.

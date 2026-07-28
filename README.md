@@ -38,12 +38,17 @@ The configured models are:
 
 ## Run locally on Windows
 
-From this project directory on `D:`:
+Prerequisites: Git and Python 3.11 or newer. From this project directory on
+`D:`:
 
 ```powershell
+py -3.11 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
 .\.venv\Scripts\streamlit.exe run app.py
 ```
+
+If `python` already resolves to Python 3.11 or newer, the first command can be
+written as `python -m venv .venv`.
 
 Open `http://localhost:8501`. Upload and index your documents from the Knowledge Base panel before asking a question.
 
@@ -92,3 +97,7 @@ Run command: streamlit run app.py --server.headless true
 ```
 
 For persistent document indexes, deploy to a host with a persistent volume mounted at the project `data/` directory. Ephemeral Streamlit hosts will reset the local SQLite knowledge base on each redeploy.
+
+GitHub Actions runs the complete test suite on Python 3.11 for every push and
+pull request. Local secrets, virtual environments, document uploads, databases,
+and logs are excluded by `.gitignore`; never force-add those files.
