@@ -60,5 +60,6 @@
 - [x] Add dependency and configuration files.
 - [x] Add a GitHub Actions test workflow.
 - [x] Audit tracked files, ignored secrets, dependencies, tests, and fresh-clone setup for GitHub publication.
+- [x] Polish the README for professional GitHub presentation and onboarding.
 - [*] Deploy the Streamlit application.
 - [*] Run a final production smoke test.

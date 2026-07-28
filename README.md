@@ -1,103 +1,233 @@
 # Evidence Desk
 
-Evidence Desk is a Streamlit corrective RAG application for answering questions from private documents. It retrieves local document chunks, asks an LLM to grade their relevance, corrects weak queries once, and only generates an answer when the remaining context is verified.
+**A transparent corrective-RAG workspace for grounded answers from private documents.**
 
-## What it does
+Evidence Desk is a Streamlit application that turns uploaded documents into a
+local, searchable knowledge base. Unlike a conventional document chatbot, it
+grades retrieved evidence, corrects weak searches once, and refuses to answer
+when the available context cannot support a reliable response.
 
-- Uploads PDF, DOCX, TXT, and CSV files.
-- Cleans noisy text, removes repeated short content, preserves page, section, and CSV-row references, and creates overlapping chunks.
-- Generates embeddings through OpenRouter and persists documents, chunks, embeddings, and metadata in a local SQLite vector store.
-- Retrieves similar chunks, grades every candidate with the configured LLM, calculates a context-quality score, and re-retrieves with a corrected query when needed.
-- Refuses unsupported questions instead of generating a best guess.
-- Shows source file, page or section, chunk number, embedding match, relevance verdict, correction status, and a full pipeline trace.
+The interface exposes the complete decision path—from retrieval and relevance
+grading to query rewriting and final verification—so every answer can be
+inspected rather than simply trusted.
 
-## Storage location
+## Why Evidence Desk
 
-Everything created by this app lives under this project on `D:`:
+- **Evidence-gated answers** — generation only runs when retrieved context meets
+  the configured quality threshold.
+- **Corrective retrieval** — weak searches can be rewritten and attempted again
+  within a strict correction limit.
+- **Source-level transparency** — answers include document, page or section,
+  chunk, similarity, and relevance details.
+- **Safe refusal behavior** — unsupported questions and provider failures do not
+  produce ungrounded answers.
+- **Local persistence** — documents, vectors, metadata, and logs remain in a
+  local SQLite-backed store under the project data directory.
+- **Operational visibility** — the UI shows accepted and rejected evidence,
+  active queries, correction status, latency, and provider diagnostics.
+
+## How it works
+
+```mermaid
+flowchart LR
+    A[Upload document] --> B[Extract and clean text]
+    B --> C[Create overlapping chunks]
+    C --> D[Generate embeddings]
+    D --> E[(Local SQLite index)]
+
+    Q[User question] --> R[Retrieve candidate chunks]
+    E --> R
+    R --> G[Grade each chunk]
+    G --> V{Enough verified evidence?}
+    V -- Yes --> N[Generate grounded answer]
+    N --> S[Show answer, sources, and trace]
+    V -- No --> W{Correction available?}
+    W -- Yes --> X[Rewrite query once]
+    X --> R
+    W -- No --> F[Return evidence-insufficient response]
+```
+
+### Supported document formats
+
+| Format | Extraction behavior |
+|---|---|
+| PDF | Preserves page references |
+| DOCX | Preserves document sections |
+| TXT | Normalizes and chunks plain text |
+| CSV | Preserves row-level references |
+
+Empty content, repeated short text, and common extraction noise are removed
+before chunking. Re-uploading a filename replaces its existing document and
+vectors.
+
+## Technology and models
+
+| Component | Implementation |
+|---|---|
+| Application | Python 3.11+, Streamlit |
+| Vector storage | Local SQLite with cosine-similarity retrieval |
+| LLM gateway | OpenRouter |
+| Generation, grading, rewriting | `google/gemma-4-26b-a4b-it:free` |
+| Embeddings | `nvidia/llama-nemotron-embed-vl-1b-v2:free` |
+| Document extraction | `pypdf`, `python-docx`, standard CSV/text processing |
+| Automated verification | Pytest and GitHub Actions |
+
+## Quick start
+
+### 1. Create the environment
+
+Prerequisites: Git and Python 3.11 or newer. Keep the checkout and virtual
+environment on a drive with sufficient free space. For this project, all local
+artifacts are kept inside the repository on `D:`.
+
+```powershell
+git clone <your-repository-url>
+Set-Location "<repository-directory>"
+py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+If `python` already resolves to Python 3.11 or newer, use
+`python -m venv .venv` instead of `py -3.11 -m venv .venv`.
+
+### 2. Configure OpenRouter
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Open `.env` and set your key:
+
+```dotenv
+OPENROUTER_API_KEY=your_key_here
+```
+
+The remaining values in `.env.example` provide the configured model identifiers
+and optional OpenRouter attribution headers. Restart the app after changing any
+environment variable.
+
+| Variable | Required | Purpose |
+|---|---:|---|
+| `OPENROUTER_API_KEY` | Yes | Authenticates embedding and chat requests |
+| `OPENROUTER_CHAT_MODEL` | No | Overrides the generation, grading, and rewrite model |
+| `OPENROUTER_EMBEDDING_MODEL` | No | Overrides the embedding model |
+| `OPENROUTER_SITE_URL` | No | Supplies OpenRouter attribution metadata |
+| `OPENROUTER_APP_NAME` | No | Supplies the application name to OpenRouter |
+| `EVIDENCE_DESK_DATA_DIR` | No | Overrides the local database and log directory |
+
+Never commit `.env`. It is excluded by the repository's `.gitignore`.
+
+### 3. Run the application
+
+```powershell
+.\.venv\Scripts\python.exe -m streamlit run app.py
+```
+
+Open [http://localhost:8501](http://localhost:8501), upload documents from the
+Knowledge Base panel, wait for indexing to complete, and then ask a question.
+
+## Using the workspace
+
+1. Upload one or more supported documents.
+2. Review the indexed document and chunk counts.
+3. Ask a question that can be answered from those documents.
+4. Inspect accepted and rejected evidence beneath the response.
+5. Review the pipeline trace to see retrieval, grading, rewriting, and
+   verification decisions.
+6. Adjust retrieval and quality settings only when the evidence profile requires
+   it.
+
+Chunk size, overlap, retrieved-chunk count, relevance threshold, context-quality
+threshold, and correction limit are configurable in the app. Change chunking
+settings before indexing; re-upload affected files to regenerate their chunks.
+
+> [!IMPORTANT]
+> Changing the embedding model creates a different vector space. Evidence Desk
+> records the model used for each document and blocks incompatible retrieval.
+> Re-upload every document after changing `OPENROUTER_EMBEDDING_MODEL`.
+
+## Project structure
+
+```text
+.
+├── app.py                     # Streamlit entry point and interface
+├── rag/
+│   ├── config.py              # Validated runtime and provider settings
+│   ├── documents.py           # Extraction, normalization, and chunking
+│   ├── openrouter.py          # OpenRouter chat and embedding client
+│   ├── pipeline.py            # Corrective-RAG orchestration
+│   ├── vector_store.py        # SQLite persistence and retrieval
+│   ├── models.py              # Shared data models
+│   └── logging_utils.py       # Rotating, redacted application logging
+├── tests/                     # Unit, pipeline, and Streamlit smoke tests
+├── .streamlit/config.toml     # Server and theme configuration
+├── .github/workflows/tests.yml # GitHub Actions quality gate
+├── PRODUCT.md                 # Product requirements and success criteria
+├── DESIGN.md                  # Interface and design specification
+└── TASKS.md                   # Implementation progress
+```
+
+Runtime files are intentionally untracked:
 
 ```text
 data/
-  evidence_desk.db       # local vector store, metadata, and embeddings
-  evidence_desk.log      # rotated, redacted operational log
-.venv/                   # project virtual environment
-.tmp/                    # local installation and test cache
+  evidence_desk.db             # Documents, chunks, metadata, and vectors
+  evidence_desk.log            # Rotating operational log
+  uploads/                     # Local uploaded-document storage, when used
+.venv/                         # Local Python environment
+.tmp/                          # Local test and temporary artifacts
 ```
 
-No document copy, embedding, database, log, or temporary project artifact is intentionally written to `C:`. Do not place the virtual environment outside this workspace.
+## Quality checks
 
-## Configure
-
-1. Copy `.env.example` to `.env`.
-2. Set `OPENROUTER_API_KEY` in `.env`.
-3. Keep `.env` private. It is ignored by Git and the interface never displays its value.
-
-The configured models are:
-
-- Generation, grading, and query rewriting: `google/gemma-4-26b-a4b-it:free`
-- Embeddings: `nvidia/llama-nemotron-embed-vl-1b-v2:free`
-
-## Run locally on Windows
-
-Prerequisites: Git and Python 3.11 or newer. From this project directory on
-`D:`:
+Install development dependencies and run the complete local gate:
 
 ```powershell
-py -3.11 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
-.\.venv\Scripts\streamlit.exe run app.py
-```
-
-If `python` already resolves to Python 3.11 or newer, the first command can be
-written as `python -m venv .venv`.
-
-Open `http://localhost:8501`. Upload and index your documents from the Knowledge Base panel before asking a question.
-
-## How grounded answers work
-
-```text
-upload → extract and clean → chunk → embed → local SQLite index
-question → retrieve top-k → LLM relevance grading → context-quality check
-weak context → LLM query rewrite → retrieve and grade again (bounded)
-strong verified context → cited answer
-insufficient context or provider failure → explicit refusal
-```
-
-The correction count, retrieval count, chunking, relevance threshold, and context-quality threshold can be configured in **Settings**. Change chunk settings before indexing documents, then re-upload affected filenames to replace their previous chunks and embeddings.
-
-Changing the embedding model requires re-indexing every document. Evidence Desk records the model used for each document and blocks retrieval across incompatible vector spaces. Re-uploading the same filenames regenerates and replaces their vectors.
-
-## Safety and operations
-
-- The app sends only the current question, chunks being embedded, or retrieved candidate text to OpenRouter. The local SQLite database stays in this workspace.
-- OpenRouter's free endpoint for the configured embedding model logs inputs for provider improvement. Do not index personal, confidential, or otherwise sensitive material with the free endpoint.
-- Malformed grader output activates a conservative direct-term relevance fallback. Other API failures, missing keys, and rate limits result in a safe refusal or a helpful error message; they never produce an ungrounded answer.
-- Free OpenRouter models can rate-limit several rapid questions. The pipeline labels these runs as provider interruptions; wait briefly before retrying.
-- OpenRouter request retries are limited and error messages do not contain keys or raw API bodies.
-- `data/evidence_desk.log` rotates locally and redacts common bearer-token formats.
-- Deleting a document removes its associated chunks from the local index. Re-uploading the same filename replaces it.
-
-## Tests
-
-Run the complete test suite:
-
-```powershell
 .\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\python.exe -m compileall -q app.py rag tests
 ```
 
-The suite checks every supported ingestion route, normalization and overlap behavior, local index replacement and deletion, strong and weak retrieval flows, query correction, unsupported-answer rejection, and a Streamlit render smoke test.
+The current suite contains 17 tests covering supported ingestion formats,
+normalization and chunk overlap, index replacement and deletion, strong and weak
+retrieval paths, query correction, malformed grader recovery, unsupported-answer
+rejection, embedding-model compatibility, and Streamlit rendering.
+
+GitHub Actions runs the same tests on Python 3.11 for every push and pull
+request.
 
 ## Deployment
 
-This repository is deployment-ready for any Streamlit-compatible host. Configure the same `OPENROUTER_API_KEY` secret in the host and use:
+Evidence Desk can run on any Streamlit-compatible platform.
 
-```text
-Main file: app.py
-Install command: pip install -r requirements.txt
-Run command: streamlit run app.py --server.headless true
-```
+| Setting | Value |
+|---|---|
+| Main file | `app.py` |
+| Install command | `pip install -r requirements.txt` |
+| Run command | `streamlit run app.py --server.headless true` |
+| Required secret | `OPENROUTER_API_KEY` |
 
-For persistent document indexes, deploy to a host with a persistent volume mounted at the project `data/` directory. Ephemeral Streamlit hosts will reset the local SQLite knowledge base on each redeploy.
+Use a persistent volume for the `data/` directory if indexed documents must
+survive restarts or redeployments. On an ephemeral host, the local knowledge base
+will reset whenever the application filesystem is rebuilt.
 
-GitHub Actions runs the complete test suite on Python 3.11 for every push and
-pull request. Local secrets, virtual environments, document uploads, databases,
-and logs are excluded by `.gitignore`; never force-add those files.
+## Privacy, safety, and limitations
+
+- The database, metadata, embeddings, and logs stay in the configured local data
+  directory; API requests still send the current question and relevant document
+  text to OpenRouter.
+- The configured free embedding endpoint may log inputs for provider improvement.
+  Do not use it for personal, confidential, regulated, or otherwise sensitive
+  material.
+- Free models can be rate-limited. Evidence Desk reports these events as provider
+  interruptions; wait briefly and retry rather than lowering evidence thresholds.
+- OpenRouter retries are bounded, operational logs redact common bearer-token
+  formats, and raw API bodies or keys are never shown in the interface.
+- The application is designed for evidence-grounded document assistance, not as
+  a substitute for professional medical, legal, financial, or safety advice.
+
+## Documentation
+
+- [Product specification](PRODUCT.md)
+- [Design specification](DESIGN.md)
+- [Implementation checklist](TASKS.md)
