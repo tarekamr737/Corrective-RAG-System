@@ -1,5 +1,10 @@
 # Evidence Desk
 
+<img width="1920" height="1080" alt="Screenshot 2026-07-28 172048" src="https://github.com/user-attachments/assets/c097c80d-e26c-473d-bc5c-e0f7fd62f342" />
+
+<img width="1920" height="1080" alt="Screenshot 2026-07-28 171740" src="https://github.com/user-attachments/assets/18cbc002-e416-4559-be8b-53614b03e338" />
+
+
 **A transparent corrective-RAG workspace for grounded answers from private documents.**
 
 Evidence Desk is a Streamlit application that turns uploaded documents into a
